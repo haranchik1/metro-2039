@@ -5,7 +5,7 @@ param([switch]$Online)
 
 $ErrorActionPreference = 'Stop'
 $name = 'metro-2039.js'
-$expected = '89695F22C50D4D67417B2BE684FF9BD700A668E6ED60FC32BB90BDD97B84D66D'
+$expected = '16D7A1552CCF9CD4601FBCFCEB7A16D290556CBD994C1A71B6646B1A2F621ECD'
 $url = 'https://raw.githubusercontent.com/haranchik1/metro-2039/main/metro-2039.js'
 $cli = Get-Command spicetify -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $cli) { throw 'Set up Spicetify first. See https://spicetify.app/docs/getting-started/' }
@@ -20,9 +20,10 @@ $ini = $paths | ForEach-Object { $_.Trim().Trim('"') } |
 if (-not $ini) { throw 'No Spicetify configuration found. Run spicetify -c to check your setup.' }
 
 function Test-MetroEnabled {
+    param([string]$Extension = $name)
     foreach ($line in (Get-Content -LiteralPath $ini -Encoding UTF8)) {
         if ($line -match '^\s*extensions\s*=\s*(.*)$') {
-            return (($Matches[1].Trim() -split '\s*\|\s*') -contains $name)
+            return (($Matches[1].Trim() -split '\s*\|\s*') -contains $Extension)
         }
     }
     return $false
@@ -35,6 +36,10 @@ $backup = $null
 $wasEnabled = Test-MetroEnabled
 $replaced = $false
 $registrationAttempted = $false
+$legacy = 'winter-cat.js'
+$legacyFile = Join-Path $extDir $legacy
+$originalWinterCat = 'D21C0C7B36628D69F180404E3DC17CF2C32C4E36235A685676A491CBFBAF37C7'
+$restoreLegacy = $false
 try {
     if ($Online -or -not $PSScriptRoot) {
         Write-Host 'Downloading Metro 2039 + WinterNight ...'
@@ -46,6 +51,14 @@ try {
     if ((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ne $expected) {
         throw 'Extension checksum mismatch. Installation canceled. Use the command for the current version.'
     }
+    # Only install a complete extension. Its original filename preserves existing registrations.
+    $bundle = [IO.File]::ReadAllText($staged)
+    foreach ($part in @('function createWinter(', '--winter-landscape:', 'winter-cat.preferences.3', 'function introSync(', 'function visitorStage(', 'function syncRotation(')) {
+        if (-not $bundle.Contains($part)) { throw "Incomplete WinterNight + Metro 2039 bundle. Missing $part" }
+    }
+    $bundle = $null
+    Write-Host 'Verified WinterNight 3.1 - forest, cat, lights and snow.'
+    Write-Host 'Verified Metro 2039 - scheduled transition, intro audio and four locations.'
     $exists = Test-Path -LiteralPath $destination -PathType Leaf
     if ($exists -and (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -eq $expected) {
         Write-Host 'The extension file is up to date.'
@@ -62,13 +75,21 @@ try {
         & $exe config extensions $name
         if ($LASTEXITCODE -ne 0 -or -not (Test-MetroEnabled)) { throw 'Could not enable the extension.' }
     }
-    if ((Get-Content -LiteralPath $ini -Encoding UTF8) -match '^\s*extensions\s*=.*\bwinter-cat\.js\b') {
-        Write-Warning 'Standalone winter-cat.js is also enabled. Disable it to let Metro manage all winter effects.'
+    if (Test-MetroEnabled $legacy) {
+        if ((Test-Path -LiteralPath $legacyFile -PathType Leaf) -and
+            ((Get-FileHash -LiteralPath $legacyFile -Algorithm SHA256).Hash -eq $originalWinterCat)) {
+            $restoreLegacy = $true
+            & $exe config extensions ($legacy + '-')
+            if ($LASTEXITCODE -ne 0 -or (Test-MetroEnabled $legacy)) { throw 'Could not stop the standalone Winter Cat 3.1.' }
+            Write-Host 'Using the bundled Winter Cat 3.1. Standalone file and preferences kept.'
+        } else {
+            Write-Warning 'Custom winter-cat.js left enabled. Check for duplicate effects.'
+        }
     }
     Write-Host 'Applying Spicetify. Spotify may restart.'
     & $exe apply
     if ($LASTEXITCODE -ne 0) { throw 'spicetify apply failed.' }
-    Write-Host 'Metro 2039 + WinterNight installed. Settings: Alt+Shift+M.'
+    Write-Host 'WinterNight 3.1 + Metro 2039 installed. Both themes: Alt+Shift+M. Winter effects: Alt+Shift+O.'
     if ($backup) { Write-Host "Previous version saved at $backup" }
 } catch {
     $problem = $_
@@ -80,7 +101,11 @@ try {
         & $exe config extensions ($name + '-')
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Check Spicetify extension settings.' }
     }
-    if ($registrationAttempted -or $replaced) {
+    if ($restoreLegacy -and -not (Test-MetroEnabled $legacy)) {
+        & $exe config extensions $legacy
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Check the original winter-cat.js registration.' }
+    }
+    if ($registrationAttempted -or $replaced -or $restoreLegacy) {
         Write-Warning 'After fixing the problem, run spicetify apply to refresh Spotify.'
     }
     throw $problem

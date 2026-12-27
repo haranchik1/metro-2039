@@ -1,20 +1,24 @@
-# Metro 2039 + WinterNight
+# WinterNight 3.1 + Metro 2039
 
 Одно расширение для **Spotify Desktop со Spicetify на Windows**. Зимой в плеере появляется заснеженный лес. Кот гуляет по экрану, засыпает на паузе и чинит гирлянду, если нажать на лампочку. В конце зимней недели включается Metro 2039.
 
 ## Установка одной командой
 
+**Одна команда устанавливает обе темы.** Файл `metro-2039.js` содержит зимний лес, шапку, кота, снег, гирлянды, все стадии перехода, заставку со звуком и четыре локации Metro. Отдельно ставить WinterNight не нужно.
+
 Понадобятся установленный Spotify Desktop и работающий [Spicetify](https://spicetify.app/docs/getting-started/). Открой обычный PowerShell и выполни команду целиком. Spotify может перезапуститься.
 
 ```powershell
-& { $p=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()+".ps1"); try { Invoke-WebRequest https://raw.githubusercontent.com/haranchik1/metro-2039/main/install.ps1 -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p).Hash -ne 'EFE3D9D87C4CF78778CB3C9F4D38548166F25E487CF13D4FD6D8AFBE3EB271FD') { throw 'Checksum mismatch' }; & $p -Online } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
+& { $p=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()+".ps1"); try { Invoke-WebRequest https://raw.githubusercontent.com/haranchik1/metro-2039/main/install.ps1 -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p).Hash -ne 'E1ED65C0730B85A54E44B235BDEC9207655CEE510CA2BD7CFE8DC262A332EAF0') { throw 'Checksum mismatch' }; & $p -Online } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
 ```
 
-Команда проверяет контрольную сумму скрипта перед запуском. Установщик сверяет SHA-256 расширения, сохраняет копию предыдущего файла при обновлении и применяет Spicetify. Выбранная тема и список остальных расширений сохраняются. Изображения и звук уже в плагине.
+Команда проверяет контрольную сумму скрипта перед запуском. Установщик сверяет SHA-256 расширения, сохраняет копию предыдущего файла при обновлении и применяет Spicetify. Текущую тему Spicetify установщик не меняет. Изображения и звук уже в плагине.
 
 Если ты скачал репозиторий через **Code → Download ZIP**, распакуй его и выполни `.\install.ps1` в папке со скриптом. Если Windows блокирует запуск скриптов, используй [ручную установку расширений Spicetify](https://spicetify.app/docs/customization/extensions/) с файлом `metro-2039.js`.
 
-Если раньше ты ставил `winter-cat.js` отдельно, отключи его для работы встроенного кота. Старые настройки WinterNight 3.1 сохранятся.
+При обновлении до даты перехода старый режим «Metro сейчас» один раз сменится на «По дате». Настройки кота, дата перехода и отметка просмотра заставки сохранятся.
+
+Если у тебя включён отдельный оригинальный `winter-cat.js` из WinterNight 3.1, установщик отключит дубликат после проверки его SHA-256. Файл останется на диске. Другие расширения и изменённые версии кота сохранятся. При ручной установке самостоятельно отключи дубликат.
 
 ## Расписание по местному времени
 
@@ -31,7 +35,7 @@
 
 ## Управление
 
-- **Alt + Shift + M** открывает настройки Metro. Для автоматического перехода оставь режим «По дате». Кнопка «Metro сейчас» запустит переход досрочно и засчитает просмотр. «Выключить» вернёт основное оформление.
+- **Alt + Shift + M** открывает общие настройки обеих тем. Кнопка «Зима» включает WinterNight в любой день. Для автоматического перехода оставь режим «По дате». Кнопка «Metro сейчас» запустит переход досрочно и засчитает просмотр. «Выключить» вернёт основное оформление.
 - **Alt + Shift + O** или правый клик на коте открывает настройки зимы. Здесь можно настроить гирлянды и снег, выбрать окрас кота и включить экономичный режим.
 - Если воспроизведение звука требует действия, нажми кнопку на заставке. При включённом системном сокращении движения заставка пропускается.
 
@@ -42,6 +46,8 @@ spicetify config extensions metro-2039.js-
 spicetify apply
 ```
 
+Чтобы вернуть ранее установленный отдельный Winter Cat 3.1, выполни `spicetify config extensions winter-cat.js`, затем `spicetify apply`.
+
 После отключения можно удалить файл `metro-2039.js` из папки Extensions. [Документация Spicetify](https://spicetify.app/docs/customization/extensions/) поможет найти её.
 
-Неофициальный фанатский проект. Версия 0.9.9.
+Неофициальный фанатский проект. Версия 0.9.10.
