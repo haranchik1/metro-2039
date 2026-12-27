@@ -54,7 +54,11 @@ test('check detects drift without overwriting any output', t => {
 for (const [name, file, change, expected] of [
   ['omitted module', 'scripts/parts.json',
     text => JSON.stringify(JSON.parse(text).filter(part => part !== 'winter/createWinter.js')), /exactly once/],
-  ['empty winter module', 'src/winter/createWinter.js', () => '', /Missing function createWinter/],
+  ['empty winter module', 'src/winter/createWinter.js', () => '', /Empty source: winter\/createWinter/],
+  ['empty Metro assets', 'src/metro/assets.js', () => '', /Empty source: metro\/assets/],
+  ['blank Metro scenes', 'src/metro/scenes.js', () => ' \n', /Empty source: metro\/scenes/],
+  ['missing winter entry point', 'src/winter/createWinter.js',
+    text => text.replace('function createWinter(', 'function other('), /Missing function createWinter/],
   ['inconsistent version', 'src/shared/preamble.js',
     text => text.replace(/VERSION: .+/, 'VERSION: 999.0.0'), /panel version/],
   ['missing installer hash', 'install.ps1',

@@ -34,7 +34,11 @@ if (manifest.size !== parts.length || files.length !== parts.length ||
 }
 
 // The parts share lexical scope. Never normalize line endings or insert separators.
-const bundle = Buffer.concat(parts.map(file => read('src/' + file)));
+const bundle = Buffer.concat(parts.map(file => {
+  const part = read('src/' + file);
+  if (!/\S/.test(part.toString('utf8'))) throw new Error('Empty source: ' + file);
+  return part;
+}));
 const source = bundle.toString('utf8');
 new Script(source, { filename: 'metro-2039.js' });
 const version = source.match(/^\/\/ VERSION: (\d+\.\d+\.\d+)$/m)?.[1];
