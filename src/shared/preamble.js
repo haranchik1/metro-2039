@@ -1,6 +1,6 @@
 // NAME: WinterNight 3.1 + Metro 2039
 // DESCRIPTION: WinterNight 3.1 and Metro 2039 in one scheduled extension. No remote requests.
-// VERSION: 0.9.10
+// VERSION: 0.9.11
 (() => {
 'use strict';
 if(window.__metro39Installed) return;

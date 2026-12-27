@@ -4,12 +4,14 @@
 
 ## Установка одной командой
 
+> Команда ниже загружает файлы из `main`. Она работает для версии, опубликованной в `main`. Для проверки другой ветки скачай её ZIP и запусти `.\install.ps1` из распакованной папки без `-Online`.
+
 **Одна команда устанавливает обе темы.** Файл `metro-2039.js` содержит зимний лес, шапку, кота, снег, гирлянды, все стадии перехода, заставку со звуком и четыре локации Metro. Отдельно ставить WinterNight не нужно.
 
 Понадобятся установленный Spotify Desktop и работающий [Spicetify](https://spicetify.app/docs/getting-started/). Открой обычный PowerShell и выполни команду целиком. Spotify может перезапуститься.
 
 ```powershell
-& { $p=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()+".ps1"); try { Invoke-WebRequest https://raw.githubusercontent.com/haranchik1/metro-2039/main/install.ps1 -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p).Hash -ne 'E1ED65C0730B85A54E44B235BDEC9207655CEE510CA2BD7CFE8DC262A332EAF0') { throw 'Checksum mismatch' }; & $p -Online } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
+& { $p=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()+".ps1"); try { Invoke-WebRequest https://raw.githubusercontent.com/haranchik1/metro-2039/main/install.ps1 -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p).Hash -ne '9B97E246CC7D9EE87440393DF14022F6610F2528536FB4B872964D9F7B9B21A1') { throw 'Checksum mismatch' }; & $p -Online } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
 ```
 
 Команда проверяет контрольную сумму скрипта перед запуском. Установщик сверяет SHA-256 расширения, сохраняет копию предыдущего файла при обновлении и применяет Spicetify. Текущую тему Spicetify установщик не меняет. Изображения и звук уже в плагине.
@@ -39,6 +41,30 @@
 - **Alt + Shift + O** или правый клик на коте открывает настройки зимы. Здесь можно настроить гирлянды и снег, выбрать окрас кота и включить экономичный режим.
 - Если воспроизведение звука требует действия, нажми кнопку на заставке. При включённом системном сокращении движения заставка пропускается.
 
+## Сборка из исходников
+
+Для разработки нужен Node.js 22 или новее. Установка готового расширения не требует Node.js.
+
+Изменяй файлы в `src/`. Это части одной программы с общей областью видимости. Порядок задаёт [scripts/parts.json](scripts/parts.json). При смене версии обнови заголовок в `src/shared/preamble.js` и номер в панели настроек в `src/shared/start.js`.
+
+Из корня репозитория выполни `node scripts/build.js`. Сборщик соединит части без изменения байтов, запишет `metro-2039.js`, обновит SHA-256 расширения в `install.ps1`, затем версию и SHA-256 установщика в README. Сохрани эти три файла вместе с исходниками. Для проверки без перезаписи и теста двух чистых сборок выполни
+
+```sh
+node scripts/build.js --check
+node --check metro-2039.js
+node --test tests/build.test.cjs
+```
+
+Для браузерных тестов установи Playwright и Chromium в рабочей копии. Если Chromium уже установлен, вместо второй команды можно задать переменную окружения `CHROMIUM_PATH` с полным путём к его исполняемому файлу.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node --test tests/winter/lifecycle.cjs tests/metro/intro.cjs
+```
+
+Тесты открывают локальную имитацию панели Spotify в Chromium. Они проверяют прерывание ремонта, десять смен тем, сохранность настроек и остановку заставки со звуком. Установку в Spotify Desktop под Windows нужно проверять отдельно.
+
 ## Удаление
 
 ```powershell
@@ -50,4 +76,4 @@ spicetify apply
 
 После отключения можно удалить файл `metro-2039.js` из папки Extensions. [Документация Spicetify](https://spicetify.app/docs/customization/extensions/) поможет найти её.
 
-Неофициальный фанатский проект. Версия 0.9.10.
+Неофициальный фанатский проект. Версия 0.9.11.
