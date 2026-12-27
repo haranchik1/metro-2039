@@ -24,12 +24,32 @@ function replaceOne(text, pattern, value, label) {
   return result;
 }
 
+// A valid script can still be missing an entire theme or an asset declaration.
+const files = fs.readdirSync(path.join(root, 'src'), { recursive: true })
+  .filter(file => file.endsWith('.js')).map(file => file.split(path.sep).join('/'));
+const manifest = new Set(parts);
+if (manifest.size !== parts.length || files.length !== parts.length ||
+    files.some(file => !manifest.has(file))) {
+  throw new Error('List every src/**/*.js file exactly once in scripts/parts.json');
+}
+
 // The parts share lexical scope. Never normalize line endings or insert separators.
 const bundle = Buffer.concat(parts.map(file => read('src/' + file)));
 const source = bundle.toString('utf8');
 new Script(source, { filename: 'metro-2039.js' });
 const version = source.match(/^\/\/ VERSION: (\d+\.\d+\.\d+)$/m)?.[1];
 if (!version) throw new Error('Missing VERSION header');
+
+const panelVersion = source.match(/<small>НАСТРОЙКИ &nbsp; \/ &nbsp; (\d+\.\d+\.\d+)<\/small>/)?.[1];
+if (panelVersion !== version) throw new Error('Settings panel version must match VERSION');
+
+// Keep these checks aligned with the installer, including bundled winter CSS.
+for (const marker of [
+  'function createWinter(', '--winter-landscape:', 'winter-cat.preferences.3',
+  'function introSync(', 'function visitorStage(', 'function syncRotation(',
+]) {
+  if (!source.includes(marker)) throw new Error('Incomplete bundle. Missing ' + marker);
+}
 
 const installer = replaceOne(read('install.ps1').toString('utf8'),
   /^(\$expected = ')[A-Fa-f0-9]{64}(?=')/gm, sha256(bundle), 'extension checksum');
