@@ -5,7 +5,7 @@ param([switch]$Online)
 
 $ErrorActionPreference = 'Stop'
 $name = 'metro-2039.js'
-$expected = 'C79D0466BDF7B7059652A93A335053AF8FA67FC6B848187FB893EDB03BBA1F88'
+$expected = 'B4E4A91EC6F3751F13C6D9DB906839D4CC169A5B6C983D15929F7C3134A3E226'
 $url = 'https://raw.githubusercontent.com/haranchik1/metro-2039/main/metro-2039.js'
 $cli = Get-Command spicetify -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $cli) { throw 'Set up Spicetify first. See https://spicetify.app/docs/getting-started/' }

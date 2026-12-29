@@ -1,6 +1,6 @@
 // NAME: WinterNight 3.1 + Metro 2039
 // DESCRIPTION: WinterNight 3.1 and Metro 2039 in one scheduled extension. No remote requests.
-// VERSION: 0.9.11
+// VERSION: 0.9.13
 (() => {
 'use strict';
 if(window.__metro39Installed) return;
@@ -8,8 +8,8 @@ window.__metro39Installed=true;
 const demo=/*DEMO*/false;
 const key='metro39.'+(demo?'preview':'settings')+'.1';
 const hourly=-1;
-const switches=['visitor','week','live','clock','radio','route','lamp','encounter','weather','daylight','bass','carriage','station','storm','motionAudio','easter'];
-const defaults={bundleVersion:1,mode:demo?'metro':'auto', launch:'2027-02-04', visitor:true,week:true,live:true,carriage:true,station:true,storm:true,motionAudio:true,easter:true,route:true,lamp:true,encounter:true,weather:true,daylight:true,bass:true,clock:true,radio:true,place:3,cycle:hourly,rotationVersion:1};
+const switches=['visitor','week','live','adaptive','clock','radio','route','lamp','encounter','weather','daylight','bass','carriage','station','storm','motionAudio','easter'];
+const defaults={bundleVersion:1,mode:demo?'metro':'auto', launch:'2027-02-04', visitor:true,week:true,live:true,adaptive:true,carriage:true,station:true,storm:true,motionAudio:true,easter:true,route:true,lamp:true,encounter:true,weather:true,daylight:true,bass:true,clock:true,radio:true,place:3,cycle:hourly,rotationVersion:1};
 const locs=['Вагон','Станция','Москва','Тоннель'];
 const validDay=s=>typeof s==='string'&&/^20\d\d-\d\d-\d\d$/.test(s)&&s>='2026-01-01'&&s<='2099-12-31'&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 const cfg={...defaults};
@@ -1415,9 +1415,15 @@ function createWinter(isPreview) {
     layout(s);
   }
   let refreshFrame=0;
+  const panelSelector=".Root__main-view,.main-view-container,.Root__right-sidebar";
+  function panelChange(node){
+    // A removed or reparented panel needs its observer edges rebuilt as well.
+    return node.nodeType===1&&(node.matches(panelSelector)||!!node.querySelector(panelSelector));
+  }
   const observer=new MutationObserver(records=>{
     if(paused||refreshFrame)return;
-    if(records.some(r=>!mounted.has(r.target)||!mounted.get(r.target).host.isConnected))
+    const detached=[...mounted].some(([panel,s])=>!panel.isConnected||!s.host.isConnected);
+    if(detached||records.some(r=>[...r.addedNodes,...r.removedNodes].some(panelChange)))
       refreshFrame=requestAnimationFrame(refresh);
   });
   function refresh(){
@@ -1718,7 +1724,7 @@ function start(){
  layer.id='metro39-fx';layer.setAttribute('aria-hidden','true');
  prefs.id='metro39-settings';document.body.append(prefs);
  const shadow=prefs.attachShadow({mode:'open'});
- shadow.innerHTML="<style>:host{all:initial;color-scheme:dark}\n*{box-sizing:border-box}\ndialog{width:min(464px,94vw);max-height:92vh;margin:auto;padding:24px 26px;background:linear-gradient(136deg,#172128,#0d1013 58%);color:#f4f4f0;border:1px solid #3a4348;border-radius:14px;font:14px/1.4 \"Segoe UI\",Arial,sans-serif;box-shadow:0 20px 90px #000b;scrollbar-width:thin}\ndialog::backdrop{background:#01060bb8}\nheader,footer,label,.tabs{display:flex;align-items:center;justify-content:space-between;gap:5px}\nsmall,h2{color:#a7b1ba;letter-spacing:.15em;font-weight:700;font-size:10px}\nh2{margin:18px 0 9px;text-transform:uppercase}\nh1{font-size:clamp(20px,5vw,26px);letter-spacing:-.035em;font-weight:950;margin:0;line-height:1.15}\nem{font:600 clamp(14px,3.7vw,18px) monospace;white-space:nowrap;letter-spacing:.1em;color:#ffd01a}\nbutton,select,input{cursor:pointer;font:inherit;color:inherit;background:#263039;border:0;border-radius:5px;padding:7px 10px}\nbutton{font-weight:600}\nbutton:hover,select:hover{filter:brightness(1.24)}\n:focus-visible{outline:2px solid #ffe453;outline-offset:2px}\n#close,#reset{background:transparent;color:#c4cbd0}\n#close{font:24px Arial}\n.tabs{padding:3px;background:#05090d;border-radius:7px;margin:19px 0 10px}\n.tabs button{flex:1;white-space:nowrap;background:none;font-size:13px;padding:9px 2px}\n.tabs button[aria-pressed=true],#done{color:#131210;background:#ffce0f}\n#rotationHint{margin-top:6px;font-size:12px;color:#b7c5ce}\n#status{font-size:12px;color:#c9d3da;min-height:18px;margin:0 0 10px}\nlabel{min-height:40px;border-bottom:1px solid #ffffff0f}\ninput,select{font-size:13px;padding:5px 8px}\ninput[type=checkbox]{appearance:none;background:#414951;width:34px;height:19px;padding:3px;border-radius:20px;flex-shrink:0}\ninput[type=checkbox]:before{content:\"\";display:block;border-radius:50%;width:13px;height:13px;background:white}\ninput:checked{background:#ffce0f}\ninput:checked:before{transform:translateX(15px);background:#151511}\n#places{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:7px}\n#places button{padding:0 0 6px;background:#11181e;border:1px solid #3b434c;font-size:11px;overflow:hidden}\n#places button[aria-pressed=true]{border-color:#ffce0f;color:#ffce0f}\n#places img{display:block;width:100%;height:68px;object-fit:cover;margin-bottom:6px}\nfooter{margin-top:18px}#done{padding:8px 21px}\n@media(max-width:425px){.tabs{display:grid;grid-template-columns:1fr 1fr}dialog{padding:15px 12px}#places{grid-template-columns:1fr 1fr}}\n#nativeMeter{margin-top:2px;padding:5px 0 8px}\n#meterStatus{display:block;margin:0 0 7px;color:#b7c5ce;font:12px/1.4 \"Segoe UI\",Arial,sans-serif}\n#nativeMeter .m39-file,#forgetBass{font-size:12px;display:inline-block;min-height:auto;padding:5px 9px;background:#263039;border-radius:4px;cursor:pointer}\n#nativeMeter[hidden],#forgetBass[hidden]{display:none}\n</style><dialog aria-labelledby=\"heading\">\n<header><div><small>НАСТРОЙКИ &nbsp; / &nbsp; 0.9.11</small><h1 id=\"heading\">WinterNight <em>+ Metro 2039</em></h1></div><button id=\"close\" aria-label=\"Закрыть\">×</button></header>\n<div class=\"tabs\"><button data-mode=\"auto\">По дате</button><button data-mode=\"winter\">Зима</button><button data-mode=\"metro\">Metro сейчас</button><button data-mode=\"off\">Выключить</button></div>\n<div id=\"status\"></div>\n<label class=\"date\">Начало Metro<input type=\"date\" id=\"launch\" min=\"2026-01-01\" max=\"2099-12-31\"></label>\n<label>События за неделю до Metro<input type=\"checkbox\" id=\"week\"></label>\n<h2>Локация</h2>\n<div id=\"places\"></div>\n<label>Менять локацию<select id=\"cycle\" aria-describedby=\"rotationHint\"><option value=\"-1\">Каждый час</option><option value=\"0\">Вручную</option><option value=\"1\">Каждый трек</option><option value=\"3\">Каждые 3 трека</option><option value=\"5\">Каждые 5 треков</option></select></label>\n<div id=\"rotationHint\">Первые 24 часа — «Тоннель». Затем фон меняется каждый час.</div>\n<h2>Эффекты и плеер</h2>\n<label>Чёрный · 2 стадии, раз в 3 часа<input id=\"visitor\" type=\"checkbox\"></label>\n<label>Живой фон<input id=\"live\" type=\"checkbox\"></label>\n<label>Схема станций<input id=\"route\" type=\"checkbox\"></label>\n<label>Замедление при паузе<input id=\"motionAudio\" type=\"checkbox\"></label>\n<label>Мерцание лампы и отражение в вагоне<input id=\"carriage\" type=\"checkbox\"></label>\n<label>Пар, освещение и фары на станции<input id=\"station\" type=\"checkbox\"></label>\n<label>Лампа и путник в тоннеле<input id=\"lamp\" type=\"checkbox\"></label>\n<label>Хан на перроне<input id=\"encounter\" type=\"checkbox\"></label>\n<label>Снег и ветер в Москве<input id=\"weather\" type=\"checkbox\"></label>\n<label>Радиоактивная буря в Москве<input id=\"storm\" type=\"checkbox\"></label>\n<label>Редкие события<input id=\"easter\" type=\"checkbox\"></label>\n<label>Освещение Москвы по времени суток<input id=\"daylight\" type=\"checkbox\"></label>\n<label>Реакция искр на басы<input id=\"bass\" type=\"checkbox\"></label>\n<div id=\"nativeMeter\"><span id=\"meterStatus\" role=\"status\">Можно выбрать локальную копию текущего трека.</span>\n<label class=\"m39-file\">Выбрать аудиофайл<input type=\"file\" accept=\"audio/*\" id=\"bassFile\" hidden></label>\n<button type=\"button\" id=\"forgetBass\" hidden>Сбросить анализ</button></div>\n<label>Плёночные помехи на всё окно<input id=\"radio\" type=\"checkbox\"></label>\n<label>Часы Артёма и таймер плеера<input id=\"clock\" type=\"checkbox\"></label>\n<footer><button id=\"reset\">Сбросить</button><button id=\"done\">Готово</button></footer>\n</dialog>\n";
+ shadow.innerHTML="<style>:host{all:initial;color-scheme:dark}\n*{box-sizing:border-box}\ndialog{width:min(464px,94vw);max-height:92vh;margin:auto;padding:24px 26px;background:linear-gradient(136deg,#172128,#0d1013 58%);color:#f4f4f0;border:1px solid #3a4348;border-radius:14px;font:14px/1.4 \"Segoe UI\",Arial,sans-serif;box-shadow:0 20px 90px #000b;scrollbar-width:thin}\ndialog::backdrop{background:#01060bb8}\nheader,footer,label,.tabs{display:flex;align-items:center;justify-content:space-between;gap:5px}\nsmall,h2{color:#a7b1ba;letter-spacing:.15em;font-weight:700;font-size:10px}\nh2{margin:18px 0 9px;text-transform:uppercase}\nh1{font-size:clamp(20px,5vw,26px);letter-spacing:-.035em;font-weight:950;margin:0;line-height:1.15}\nem{font:600 clamp(14px,3.7vw,18px) monospace;white-space:nowrap;letter-spacing:.1em;color:#ffd01a}\nbutton,select,input{cursor:pointer;font:inherit;color:inherit;background:#263039;border:0;border-radius:5px;padding:7px 10px}\nbutton{font-weight:600}\nbutton:hover,select:hover{filter:brightness(1.24)}\n:focus-visible{outline:2px solid #ffe453;outline-offset:2px}\n#close,#reset{background:transparent;color:#c4cbd0}\n#close{font:24px Arial}\n.tabs{padding:3px;background:#05090d;border-radius:7px;margin:19px 0 10px}\n.tabs button{flex:1;white-space:nowrap;background:none;font-size:13px;padding:9px 2px}\n.tabs button[aria-pressed=true],#done{color:#131210;background:#ffce0f}\n#rotationHint{margin-top:6px;font-size:12px;color:#b7c5ce}\n#status{font-size:12px;color:#c9d3da;min-height:18px;margin:0 0 10px}\nlabel{min-height:40px;border-bottom:1px solid #ffffff0f}\ninput,select{font-size:13px;padding:5px 8px}\ninput[type=checkbox]{appearance:none;background:#414951;width:34px;height:19px;padding:3px;border-radius:20px;flex-shrink:0}\ninput[type=checkbox]:before{content:\"\";display:block;border-radius:50%;width:13px;height:13px;background:white}\ninput:checked{background:#ffce0f}\ninput:checked:before{transform:translateX(15px);background:#151511}\n#places{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:7px}\n#places button{padding:0 0 6px;background:#11181e;border:1px solid #3b434c;font-size:11px;overflow:hidden}\n#places button[aria-pressed=true]{border-color:#ffce0f;color:#ffce0f}\n#places img{display:block;width:100%;height:68px;object-fit:cover;margin-bottom:6px}\nfooter{margin-top:18px}#done{padding:8px 21px}\n@media(max-width:425px){.tabs{display:grid;grid-template-columns:1fr 1fr}dialog{padding:15px 12px}#places{grid-template-columns:1fr 1fr}}\n#nativeMeter{margin-top:2px;padding:5px 0 8px}\n#meterStatus{display:block;margin:0 0 7px;color:#b7c5ce;font:12px/1.4 \"Segoe UI\",Arial,sans-serif}\n#nativeMeter .m39-file,#forgetBass{font-size:12px;display:inline-block;min-height:auto;padding:5px 9px;background:#263039;border-radius:4px;cursor:pointer}\n#nativeMeter[hidden],#forgetBass[hidden]{display:none}\n</style><dialog aria-labelledby=\"heading\">\n<header><div><small>НАСТРОЙКИ &nbsp; / &nbsp; 0.9.13</small><h1 id=\"heading\">WinterNight <em>+ Metro 2039</em></h1></div><button id=\"close\" aria-label=\"Закрыть\">×</button></header>\n<div class=\"tabs\"><button data-mode=\"auto\">По дате</button><button data-mode=\"winter\">Зима</button><button data-mode=\"metro\">Metro сейчас</button><button data-mode=\"off\">Выключить</button></div>\n<div id=\"status\"></div>\n<label class=\"date\">Начало Metro<input type=\"date\" id=\"launch\" min=\"2026-01-01\" max=\"2099-12-31\"></label>\n<label>События за неделю до Metro<input type=\"checkbox\" id=\"week\"></label>\n<h2>Локация</h2>\n<div id=\"places\"></div>\n<label>Менять локацию<select id=\"cycle\" aria-describedby=\"rotationHint\"><option value=\"-1\">Каждый час</option><option value=\"0\">Вручную</option><option value=\"1\">Каждый трек</option><option value=\"3\">Каждые 3 трека</option><option value=\"5\">Каждые 5 треков</option></select></label>\n<div id=\"rotationHint\">Первые 24 часа — «Тоннель». Затем фон меняется каждый час.</div>\n<h2>Эффекты и плеер</h2>\n<label>Чёрный · 2 стадии, раз в 3 часа<input id=\"visitor\" type=\"checkbox\"></label>\n<label>Живой фон<input id=\"live\" type=\"checkbox\"></label>\n<label>Адаптивная производительность<input id=\"adaptive\" type=\"checkbox\"></label>\n<div id=\"adaptiveStatus\" style=\"font-size:12px;color:#b7c5ce;padding:6px 0 8px\" role=\"status\"></div>\n<label>Схема станций<input id=\"route\" type=\"checkbox\"></label>\n<label>Замедление при паузе<input id=\"motionAudio\" type=\"checkbox\"></label>\n<label>Мерцание лампы и отражение в вагоне<input id=\"carriage\" type=\"checkbox\"></label>\n<label>Пар, освещение и фары на станции<input id=\"station\" type=\"checkbox\"></label>\n<label>Лампа и путник в тоннеле<input id=\"lamp\" type=\"checkbox\"></label>\n<label>Хан на перроне<input id=\"encounter\" type=\"checkbox\"></label>\n<label>Снег и ветер в Москве<input id=\"weather\" type=\"checkbox\"></label>\n<label>Радиоактивная буря в Москве<input id=\"storm\" type=\"checkbox\"></label>\n<label>Редкие события<input id=\"easter\" type=\"checkbox\"></label>\n<label>Освещение Москвы по времени суток<input id=\"daylight\" type=\"checkbox\"></label>\n<label>Реакция искр на басы<input id=\"bass\" type=\"checkbox\"></label>\n<div id=\"nativeMeter\"><span id=\"meterStatus\" role=\"status\">Можно выбрать локальную копию текущего трека.</span>\n<label class=\"m39-file\">Выбрать аудиофайл<input type=\"file\" accept=\"audio/*\" id=\"bassFile\" hidden></label>\n<button type=\"button\" id=\"forgetBass\" hidden>Сбросить анализ</button></div>\n<label>Плёночные помехи на всё окно<input id=\"radio\" type=\"checkbox\"></label>\n<label>Часы Артёма и таймер плеера<input id=\"clock\" type=\"checkbox\"></label>\n<footer><button id=\"reset\">Сбросить</button><button id=\"done\">Готово</button></footer>\n</dialog>\n";
  const q=s=>shadow.querySelector(s), panel=q('dialog'), status=q('#status');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const label=el('div');label.className='arrival';
@@ -1852,7 +1858,7 @@ function start(){
    image.decode().then(()=>{
      if(blend!==job)return;
      if(phase!==1||!tracked?.isConnected||reduce.matches||document.hidden||opening){
-       showPlate(true);return;
+       showPlate(true);adaptiveSync();return;
      }
      const outgoing=el('div');
      outgoing.id='metro39-crossfade';
@@ -1868,7 +1874,7 @@ function start(){
      tracked.append(outgoing);
      setPlate(doc,next);displayed=next;syncScenery();
      job.timer=setTimeout(finish,1900);
-   }).catch(()=>{if(blend===job)clearBlend()});
+   }).catch(()=>{if(blend===job){clearBlend();adaptiveSync()}});
  }
 
   // Only the voiced cut counts. The silent 0.8 flag, date and build number
@@ -2047,7 +2053,7 @@ function start(){
 
  
   // Adjust only looping scenery. Live events, intro, clock and player retain real time.
- let heardMusic=false,speed=1,rateTimer=0,lastRate=1;
+ let heardMusic=false,speed=1,rateTimer=0,lastRate=1,lastMotion=null;
  function syncTransport(){
    const eligible=phase===1&&cfg.live&&cfg.motionAudio&&!reduce.matches;
    const active=eligible&&tracked?.isConnected&&!document.hidden&&!opening&&!panel.open;
@@ -2061,11 +2067,15 @@ function start(){
    const quiet=eligible&&heardMusic&&!running;
    scenery.toggleAttribute('data-quiet',quiet);
    if(!active){
-     clearTimeout(rateTimer);rateTimer=0;
+     clearTimeout(rateTimer);rateTimer=0;lastMotion=null;
      if(eligible)return;
    }
    const goal=quiet ? .29 : 1;
-   if(goal===lastRate&&!rateTimer&&speed===1)return;
+   // Repeated syncs must not restart a ramp or rescan stable animations.
+   const motion=[tracked,scenery.firstElementChild,layer.firstElementChild,where,cfg.carriage,cfg.station,cfg.weather,cfg.live,cfg.daylight,adaptiveLow];
+   if(goal===lastRate&&lastMotion?.every((value,i)=>value===motion[i]))return;
+   lastMotion=motion;
+   if(goal===1&&speed===1&&!rateTimer){lastRate=goal;return}
    clearTimeout(rateTimer);rateTimer=0;
    lastRate=goal;
    const loops=[];
@@ -2092,6 +2102,13 @@ function start(){
    if(!active||!loops.length)step=15;
    applyRate();
  }
+ // Adaptive mode only removes redundant decorative layers; the primary
+ // snow, lamp, reflection and finite scene events retain their timelines.
+ const metroAdaptiveCSS=`
+ .m39-scenery[data-adaptive-low] :is(.m39-ribbon.alt,.m39-drop.twin,.m39-clouds,.m39-fall.m39-middle,.m39-fall.m39-near),
+ .m39-scenery[data-adaptive-low] .m39-fog::after,
+ .m39-scenery[data-adaptive-low] .m39-breath::after{display:none}
+ `;
  const carriageArt='<div class="m39-plane"><div class="m39-coach">'+
    '<div class="m39-glass m39-port"><div class="m39-ribbon"></div><div class="m39-drop"></div></div>'+
    '<div class="m39-glass m39-starboard"><div class="m39-backlight"></div><div class="m39-passenger"></div>'+
@@ -2273,14 +2290,15 @@ function start(){
  function syncScenery(){
    if(phase!==1||!tracked?.isConnected){
      cancelAction();due.clear();clearTimeout(lightTimer);lightTimer=null;
-     line.remove();scenery.remove();where=-1;requested=null;dayPreview=null;
-     syncTransport();syncBass();return;
+     line.remove();scenery.removeAttribute('data-adaptive-low');scenery.remove();where=-1;requested=null;dayPreview=null;
+     syncTransport();syncBass();adaptiveSync();return;
    }
    if(where!==displayed)buildScenery();
    if(scenery.parentNode!==tracked)tracked.append(scenery);
    route();
    const animate=cfg.live&&!reduce.matches;
    scenery.toggleAttribute('data-motion',animate);
+   scenery.toggleAttribute('data-adaptive-low',adaptiveLow);
    scenery.toggleAttribute('data-light',cfg.daylight);
    scenery.toggleAttribute('data-cabin',where===0&&cfg.carriage&&animate);
    scenery.toggleAttribute('data-platform',where===1&&cfg.station&&animate);
@@ -2295,7 +2313,7 @@ function start(){
      const k=requested;requested=null;
      action(k,true);
    }
-   planAction();syncTransport();syncBass();
+   planAction();syncTransport();syncBass();adaptiveSync();
  }
  function previewEffect(kind,h){
    if(!demo||phase!==1)return;
@@ -2576,6 +2594,9 @@ function start(){
  }
  function syncPanel(){
    for(const k of switches)q('#'+k).checked=cfg[k];
+   q('#adaptiveStatus').textContent=!cfg.adaptive?'Выключена. Ручные настройки сохраняются.':
+     phase!==1||!cfg.live||reduce.matches?'Ожидает живого фона Metro.':
+     adaptiveLow?'Облегчённые эффекты · восстановление автоматически.':'Полные эффекты · качество регулируется автоматически.';
    q('#nativeMeter').hidden=!!demo||!cfg.bass||!cfg.live;
    q('#launch').value=cfg.launch;q('#cycle').value=cfg.cycle;
    q('#rotationHint').hidden=cfg.cycle!==hourly;
@@ -2608,15 +2629,20 @@ function start(){
  panel.addEventListener('keydown',e=>e.stopPropagation());
  window.addEventListener('keydown',e=>{if(e.code==='KeyM'&&e.altKey&&e.shiftKey&&!e.repeat){e.preventDefault();e.stopPropagation();panel.open?panel.close():show()}},true);
 
- function sleep(){winter?.pause(panel.open);if(!filmReady())clearFilm();layer.toggleAttribute('data-sleep',document.hidden||panel.open||!!opening);syncScenery()}
+ function sleep(){winter?.pause(panel.open);if(!filmReady())clearFilm();layer.toggleAttribute('data-sleep',document.hidden||panel.open||!!opening);syncScenery();adaptiveSync()}
  function fx(){
-   const count=phase===1&&cfg.live&&!reduce.matches?Math.round(phase*23):0;
+   const count=phase===1&&cfg.live&&!reduce.matches?(adaptiveLow?8:23):0;
    const id=[count,phase===1].join('/');
+   layer.toggleAttribute('data-adaptive-low',phase===1&&adaptiveLow);
    layer.toggleAttribute('data-cold',cfg.place===2);
    if(fxKey!==id){
-     fxKey=id;layer.replaceChildren();
+     if(phase===1&&fxKey.endsWith('/true')){
+       for(const child of [...layer.children])if(child.matches('b,i'))child.remove();
+     }else layer.replaceChildren();
+     fxKey=id;
      if(count){
-       layer.append(el('b'),el('b'));
+       layer.append(el('b'));
+       if(!adaptiveLow)layer.append(el('b'));
        for(let i=0;i<count;i++){
          const p=el('i');if(i%3===0)p.className='hot';
          p.style.cssText='left:'+((i*37+11)%99)+'%;--wind:'+((i*17)%110-38)+'px;--pace:'+(11+i%8*2)+'s;--delay:-'+(i*1.77)+'s';
@@ -2626,6 +2652,68 @@ function start(){
 
    }
    sleep();
+ }
+ // Adaptive effects measure frame cadence, not CPU/GPU utilization or
+ // display refresh rate. Learn a robust fast interval from the active window.
+ let adaptiveLow=false,adaptiveBaseline=0,adaptiveBad=0,adaptiveGood=0;
+ let adaptiveFrame=null,adaptiveTimer=null,adaptiveStart=null,adaptiveLast=null,adaptiveSamples=[];
+ function cadence(samples,baseline){
+   if(samples.length<6)return {baseline,kind:samples.length&&samples.every(ms=>ms>45)?'bad':'neutral'};
+   const ordered=[...samples].sort((a,b)=>a-b);
+   const p20=ordered[Math.floor(ordered.length*.2)],middle=ordered[Math.floor(ordered.length*.5)];
+   baseline=Math.max(3,Math.min(baseline||p20,p20,33.4));
+   const missed=ordered.filter(ms=>ms>Math.max(24,baseline*1.8)).length/ordered.length;
+   const bad=middle>Math.max(20,Math.min(45,baseline*1.65))||missed>=.35;
+   const good=middle<=Math.max(20,baseline*1.25)&&missed<=.15;
+   return {baseline,kind:bad?'bad':good?'good':'neutral'};
+ }
+ function adaptiveEnabled(){
+   return phase===1&&cfg.adaptive&&cfg.live&&!reduce.matches;
+ }
+ function adaptiveVisible(){
+   return adaptiveEnabled()&&moving()&&layer.isConnected;
+ }
+ function adaptiveStop(){
+   if(adaptiveFrame!==null)cancelAnimationFrame(adaptiveFrame);
+   if(adaptiveTimer!==null)clearTimeout(adaptiveTimer);
+   adaptiveFrame=adaptiveTimer=adaptiveStart=adaptiveLast=null;
+   adaptiveSamples=[];adaptiveBad=adaptiveGood=0;
+ }
+ function adaptiveSet(low){
+   if(adaptiveLow===low)return;
+   adaptiveLow=low;
+   layer.toggleAttribute('data-adaptive-low',phase===1&&low);
+   // fx() also updates the scene and resumes/pauses the sampler via sleep().
+   if(phase===1)fx();
+ }
+ function adaptiveSync(){
+   if(!adaptiveEnabled()){
+     adaptiveStop();adaptiveBaseline=0;
+     adaptiveSet(false);
+   }else if(!adaptiveVisible())adaptiveStop();
+   else if(adaptiveTimer===null&&adaptiveFrame===null){
+     adaptiveFrame=requestAnimationFrame(adaptiveSample);
+   }
+ }
+ function adaptiveSample(now){
+   adaptiveFrame=null;
+   if(!adaptiveVisible()){adaptiveSync();return}
+   if(adaptiveStart===null)adaptiveStart=now;
+   if(adaptiveLast!==null&&now>adaptiveLast)adaptiveSamples.push(now-adaptiveLast);
+   adaptiveLast=now;
+   if(now-adaptiveStart<1200&&adaptiveSamples.length<240){
+     adaptiveFrame=requestAnimationFrame(adaptiveSample);return;
+   }
+   const result=cadence(adaptiveSamples,adaptiveBaseline);
+   adaptiveBaseline=result.baseline;
+   adaptiveBad=result.kind==='bad'?adaptiveBad+1:0;
+   adaptiveGood=result.kind==='good'?adaptiveGood+1:0;
+   adaptiveStart=adaptiveLast=null;adaptiveSamples=[];
+   // Set the next window before changing effects, so sleep() cannot
+   // accidentally start a second sampling loop.
+   adaptiveTimer=setTimeout(function adaptiveProbe(){adaptiveTimer=null;adaptiveSync()},4000);
+   if(!adaptiveLow&&adaptiveBad>=3){adaptiveBad=adaptiveGood=0;adaptiveSet(true)}
+   else if(adaptiveLow&&adaptiveGood>=4){adaptiveBad=adaptiveGood=0;adaptiveSet(false)}
  }
  // A short exposure of the dark film leader. Only the film covers the window.
  // Keep the clock and visitor in their original panel, above its wallpaper.
@@ -2736,18 +2824,30 @@ function start(){
    if(!menu&&api?.Menu?.Item)try{menu=new api.Menu.Item('WinterNight + Metro 2039 · Настройки',false,show);menu.register()}catch{menu=null}
    if((!player||!menu)&&tries<50)setTimeout(()=>connect(tries+1),1200);
  }
- // Only observe the path to the panel, never the busy track list.
- const observer=new MutationObserver(()=>{if(!tracked?.isConnected||layer.parentNode!==tracked)mount()});
+ // Follow only the panel's ancestry when mounted. During Spotify's SPA
+ // remount, the broader discovery observer can see many unrelated changes.
+ // Combine those callbacks into a single DOM search per animation frame.
+ let mountFrame=null;
+ const needsMount=()=>phase>0&&(!tracked?.isConnected||layer.parentNode!==tracked);
+ const observer=new MutationObserver(()=>{
+   if(needsMount()&&mountFrame===null&&!document.hidden){
+     mountFrame=requestAnimationFrame(()=>{
+       mountFrame=null;
+       if(needsMount()&&!document.hidden)mount();
+     });
+   }
+ });
  function mount(){
+   if(mountFrame!==null){cancelAnimationFrame(mountFrame);mountFrame=null}
    observer.disconnect();
    tracked=document.querySelector('.Root__main-view')||document.querySelector('.main-view-container');
    if(!phase){layer.remove();return}
    if(blend?.overlay&&blend.overlay.parentNode!==tracked)showPlate(true);
-   if(!tracked){opening?.stop();syncScenery();observer.observe(document.body,{childList:true,subtree:true});return}
+   if(!tracked){opening?.stop();syncScenery();adaptiveSync();observer.observe(document.body,{childList:true,subtree:true});return}
    if(layer.parentNode!==tracked)tracked.append(layer);
    if(signal.parentNode&&signal.parentNode!==tracked)tracked.append(signal);
    for(let n=tracked;n;n=n.parentElement)observer.observe(n,{childList:true});
-   if(phase===1){introSync();startIfVisible();syncScenery()}
+   if(phase===1){introSync();startIfVisible();syncScenery();adaptiveSync()}
  }
  function startIfVisible(){
    if(!arrival&&phase===1&&!opening&&!panel.open&&!document.hidden&&tracked?.isConnected&&(wasShown()||reduce.matches))markArrival();
@@ -2766,7 +2866,7 @@ function start(){
      if(id!==renderKey){
        if(phase===1){
          doc.style.setProperty('--m39-grain','url("'+grain+'")');doc.style.setProperty('--m39-wave','url("'+wave+'")');
-         style.textContent=css;
+         style.textContent=css+metroAdaptiveCSS;
        }else{
          // An inset shadow sits over the wallpaper but behind the text, covers and clock.
          style.textContent='html :is(.Root__main-view,.main-view-container:not(.Root__main-view *))'+
@@ -2779,8 +2879,8 @@ function start(){
    renderKey=id;
    if(phase!==1||!cfg.clock)clearClock();
    if(old===1&&phase!==1)for(const n of ['art','anchor','grain','wave'])doc.style.removeProperty('--m39-'+n);
-   if(phase!==old||(phase&&!layer.isConnected))mount();
-   introSync();startIfVisible();syncScenery();planVisit();radioPlan();tick();syncPanel();
+   if(phase!==old||needsMount())mount();
+   introSync();startIfVisible();syncScenery();planVisit();radioPlan();tick();adaptiveSync();if(panel.open)syncPanel();
    const activeFilm=filmSeason();
    if(!demo&&activeFilm&&!filmWasActive&&transition()&&!visitorStage())noise();
    filmWasActive=activeFilm;

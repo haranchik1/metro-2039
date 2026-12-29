@@ -11,7 +11,7 @@
 Понадобятся установленный Spotify Desktop и работающий [Spicetify](https://spicetify.app/docs/getting-started/). Открой обычный PowerShell и выполни команду целиком. Spotify может перезапуститься.
 
 ```powershell
-& { $p=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()+".ps1"); try { Invoke-WebRequest https://raw.githubusercontent.com/haranchik1/metro-2039/main/install.ps1 -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p).Hash -ne '9B97E246CC7D9EE87440393DF14022F6610F2528536FB4B872964D9F7B9B21A1') { throw 'Checksum mismatch' }; & $p -Online } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
+& { $p=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()+".ps1"); try { Invoke-WebRequest https://raw.githubusercontent.com/haranchik1/metro-2039/main/install.ps1 -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p).Hash -ne '8D92FBE74F70CA837188A43140DDA8805C18F8DD615A2B2F67246903A2E1F3D0') { throw 'Checksum mismatch' }; & $p -Online } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
 ```
 
 Команда проверяет контрольную сумму скрипта перед запуском. Установщик сверяет SHA-256 расширения, сохраняет копию предыдущего файла при обновлении и применяет Spicetify. Текущую тему Spicetify установщик не меняет. Изображения и звук уже в плагине.
@@ -52,7 +52,7 @@
 ```sh
 node scripts/build.js --check
 node --check metro-2039.js
-node --test tests/build.test.cjs
+node --test tests/build.test.cjs tests/qa/boot.cjs tests/metro/performance.cjs tests/metro/adaptive.cjs tests/shared/adaptive.cjs
 ```
 
 Для браузерных тестов установи Playwright и Chromium в рабочей копии. Если Chromium уже установлен, вместо второй команды можно задать переменную окружения `CHROMIUM_PATH` с полным путём к его исполняемому файлу.
@@ -60,10 +60,25 @@ node --test tests/build.test.cjs
 ```sh
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
-node --test tests/winter/lifecycle.cjs tests/metro/intro.cjs
+node --test tests/winter/lifecycle.cjs tests/metro/intro.cjs tests/shared/performance.cjs tests/winter/performance.cjs tests/qa/entry.cjs tests/qa/adaptive.cjs
 ```
 
 Тесты открывают локальную имитацию панели Spotify в Chromium. Они проверяют прерывание ремонта, десять смен тем, сохранность настроек и остановку заставки со звуком. Установку в Spotify Desktop под Windows нужно проверять отдельно.
+
+### Изменения 0.9.12 (кандидат)
+
+- Поиск панели при её пересоздании сгруппирован по кадрам; в скрытом окне он откладывается до возвращения.
+- WinterNight реагирует на появление, удаление и перенос нужных панелей, не пересканируя интерфейс при посторонних изменениях.
+- Повторная синхронизация Metro не перезапускает плавное изменение скорости анимаций.
+- Настройки обновляют отображаемые значения только при открытом диалоге. Оформление и календарь не менялись.
+
+### Адаптивная производительность (0.9.13)
+
+В общих настройках Alt + Shift + M переключатель «Адаптивная производительность» включён по умолчанию. Он действует только в Metro при видимом окне и включённых живых эффектах; во время перехода, заставки и открытых настроек измерения приостанавливаются. WinterNight не затрагивается.
+
+Если несколько окон замеров подряд показывают ухудшение межкадровых интервалов, 23 декоративные частицы заменяются 8, остаётся один слой дымки, отключаются второстепенные слои снега, тумана и отражений. После устойчивого восстановления плавности полное качество возвращается автоматически. Основной фон, ключевые события и ручные настройки эффектов сохраняются. Переключатель можно выключить в любой момент.
+
+Это оценка ритма отрисовки, а не замер CPU/GPU или физической частоты монитора. Нагрузка в реальном Spotify зависит от устройства и клиента.
 
 ## Удаление
 
@@ -76,4 +91,4 @@ spicetify apply
 
 После отключения можно удалить файл `metro-2039.js` из папки Extensions. [Документация Spicetify](https://spicetify.app/docs/customization/extensions/) поможет найти её.
 
-Неофициальный фанатский проект. Версия 0.9.11.
+Неофициальный фанатский проект. Версия 0.9.13.

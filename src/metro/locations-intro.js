@@ -85,7 +85,7 @@
    image.decode().then(()=>{
      if(blend!==job)return;
      if(phase!==1||!tracked?.isConnected||reduce.matches||document.hidden||opening){
-       showPlate(true);return;
+       showPlate(true);adaptiveSync();return;
      }
      const outgoing=el('div');
      outgoing.id='metro39-crossfade';
@@ -101,7 +101,7 @@
      tracked.append(outgoing);
      setPlate(doc,next);displayed=next;syncScenery();
      job.timer=setTimeout(finish,1900);
-   }).catch(()=>{if(blend===job)clearBlend()});
+   }).catch(()=>{if(blend===job){clearBlend();adaptiveSync()}});
  }
 
   // Only the voiced cut counts. The silent 0.8 flag, date and build number

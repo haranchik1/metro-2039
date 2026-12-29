@@ -1376,9 +1376,15 @@ function createWinter(isPreview) {
     layout(s);
   }
   let refreshFrame=0;
+  const panelSelector=".Root__main-view,.main-view-container,.Root__right-sidebar";
+  function panelChange(node){
+    // A removed or reparented panel needs its observer edges rebuilt as well.
+    return node.nodeType===1&&(node.matches(panelSelector)||!!node.querySelector(panelSelector));
+  }
   const observer=new MutationObserver(records=>{
     if(paused||refreshFrame)return;
-    if(records.some(r=>!mounted.has(r.target)||!mounted.get(r.target).host.isConnected))
+    const detached=[...mounted].some(([panel,s])=>!panel.isConnected||!s.host.isConnected);
+    if(detached||records.some(r=>[...r.addedNodes,...r.removedNodes].some(panelChange)))
       refreshFrame=requestAnimationFrame(refresh);
   });
   function refresh(){

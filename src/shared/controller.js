@@ -13,6 +13,9 @@
  }
  function syncPanel(){
    for(const k of switches)q('#'+k).checked=cfg[k];
+   q('#adaptiveStatus').textContent=!cfg.adaptive?'Выключена. Ручные настройки сохраняются.':
+     phase!==1||!cfg.live||reduce.matches?'Ожидает живого фона Metro.':
+     adaptiveLow?'Облегчённые эффекты · восстановление автоматически.':'Полные эффекты · качество регулируется автоматически.';
    q('#nativeMeter').hidden=!!demo||!cfg.bass||!cfg.live;
    q('#launch').value=cfg.launch;q('#cycle').value=cfg.cycle;
    q('#rotationHint').hidden=cfg.cycle!==hourly;
@@ -45,15 +48,20 @@
  panel.addEventListener('keydown',e=>e.stopPropagation());
  window.addEventListener('keydown',e=>{if(e.code==='KeyM'&&e.altKey&&e.shiftKey&&!e.repeat){e.preventDefault();e.stopPropagation();panel.open?panel.close():show()}},true);
 
- function sleep(){winter?.pause(panel.open);if(!filmReady())clearFilm();layer.toggleAttribute('data-sleep',document.hidden||panel.open||!!opening);syncScenery()}
+ function sleep(){winter?.pause(panel.open);if(!filmReady())clearFilm();layer.toggleAttribute('data-sleep',document.hidden||panel.open||!!opening);syncScenery();adaptiveSync()}
  function fx(){
-   const count=phase===1&&cfg.live&&!reduce.matches?Math.round(phase*23):0;
+   const count=phase===1&&cfg.live&&!reduce.matches?(adaptiveLow?8:23):0;
    const id=[count,phase===1].join('/');
+   layer.toggleAttribute('data-adaptive-low',phase===1&&adaptiveLow);
    layer.toggleAttribute('data-cold',cfg.place===2);
    if(fxKey!==id){
-     fxKey=id;layer.replaceChildren();
+     if(phase===1&&fxKey.endsWith('/true')){
+       for(const child of [...layer.children])if(child.matches('b,i'))child.remove();
+     }else layer.replaceChildren();
+     fxKey=id;
      if(count){
-       layer.append(el('b'),el('b'));
+       layer.append(el('b'));
+       if(!adaptiveLow)layer.append(el('b'));
        for(let i=0;i<count;i++){
          const p=el('i');if(i%3===0)p.className='hot';
          p.style.cssText='left:'+((i*37+11)%99)+'%;--wind:'+((i*17)%110-38)+'px;--pace:'+(11+i%8*2)+'s;--delay:-'+(i*1.77)+'s';
@@ -63,6 +71,68 @@
 
    }
    sleep();
+ }
+ // Adaptive effects measure frame cadence, not CPU/GPU utilization or
+ // display refresh rate. Learn a robust fast interval from the active window.
+ let adaptiveLow=false,adaptiveBaseline=0,adaptiveBad=0,adaptiveGood=0;
+ let adaptiveFrame=null,adaptiveTimer=null,adaptiveStart=null,adaptiveLast=null,adaptiveSamples=[];
+ function cadence(samples,baseline){
+   if(samples.length<6)return {baseline,kind:samples.length&&samples.every(ms=>ms>45)?'bad':'neutral'};
+   const ordered=[...samples].sort((a,b)=>a-b);
+   const p20=ordered[Math.floor(ordered.length*.2)],middle=ordered[Math.floor(ordered.length*.5)];
+   baseline=Math.max(3,Math.min(baseline||p20,p20,33.4));
+   const missed=ordered.filter(ms=>ms>Math.max(24,baseline*1.8)).length/ordered.length;
+   const bad=middle>Math.max(20,Math.min(45,baseline*1.65))||missed>=.35;
+   const good=middle<=Math.max(20,baseline*1.25)&&missed<=.15;
+   return {baseline,kind:bad?'bad':good?'good':'neutral'};
+ }
+ function adaptiveEnabled(){
+   return phase===1&&cfg.adaptive&&cfg.live&&!reduce.matches;
+ }
+ function adaptiveVisible(){
+   return adaptiveEnabled()&&moving()&&layer.isConnected;
+ }
+ function adaptiveStop(){
+   if(adaptiveFrame!==null)cancelAnimationFrame(adaptiveFrame);
+   if(adaptiveTimer!==null)clearTimeout(adaptiveTimer);
+   adaptiveFrame=adaptiveTimer=adaptiveStart=adaptiveLast=null;
+   adaptiveSamples=[];adaptiveBad=adaptiveGood=0;
+ }
+ function adaptiveSet(low){
+   if(adaptiveLow===low)return;
+   adaptiveLow=low;
+   layer.toggleAttribute('data-adaptive-low',phase===1&&low);
+   // fx() also updates the scene and resumes/pauses the sampler via sleep().
+   if(phase===1)fx();
+ }
+ function adaptiveSync(){
+   if(!adaptiveEnabled()){
+     adaptiveStop();adaptiveBaseline=0;
+     adaptiveSet(false);
+   }else if(!adaptiveVisible())adaptiveStop();
+   else if(adaptiveTimer===null&&adaptiveFrame===null){
+     adaptiveFrame=requestAnimationFrame(adaptiveSample);
+   }
+ }
+ function adaptiveSample(now){
+   adaptiveFrame=null;
+   if(!adaptiveVisible()){adaptiveSync();return}
+   if(adaptiveStart===null)adaptiveStart=now;
+   if(adaptiveLast!==null&&now>adaptiveLast)adaptiveSamples.push(now-adaptiveLast);
+   adaptiveLast=now;
+   if(now-adaptiveStart<1200&&adaptiveSamples.length<240){
+     adaptiveFrame=requestAnimationFrame(adaptiveSample);return;
+   }
+   const result=cadence(adaptiveSamples,adaptiveBaseline);
+   adaptiveBaseline=result.baseline;
+   adaptiveBad=result.kind==='bad'?adaptiveBad+1:0;
+   adaptiveGood=result.kind==='good'?adaptiveGood+1:0;
+   adaptiveStart=adaptiveLast=null;adaptiveSamples=[];
+   // Set the next window before changing effects, so sleep() cannot
+   // accidentally start a second sampling loop.
+   adaptiveTimer=setTimeout(function adaptiveProbe(){adaptiveTimer=null;adaptiveSync()},4000);
+   if(!adaptiveLow&&adaptiveBad>=3){adaptiveBad=adaptiveGood=0;adaptiveSet(true)}
+   else if(adaptiveLow&&adaptiveGood>=4){adaptiveBad=adaptiveGood=0;adaptiveSet(false)}
  }
  // A short exposure of the dark film leader. Only the film covers the window.
  // Keep the clock and visitor in their original panel, above its wallpaper.
@@ -173,18 +243,30 @@
    if(!menu&&api?.Menu?.Item)try{menu=new api.Menu.Item('WinterNight + Metro 2039 · Настройки',false,show);menu.register()}catch{menu=null}
    if((!player||!menu)&&tries<50)setTimeout(()=>connect(tries+1),1200);
  }
- // Only observe the path to the panel, never the busy track list.
- const observer=new MutationObserver(()=>{if(!tracked?.isConnected||layer.parentNode!==tracked)mount()});
+ // Follow only the panel's ancestry when mounted. During Spotify's SPA
+ // remount, the broader discovery observer can see many unrelated changes.
+ // Combine those callbacks into a single DOM search per animation frame.
+ let mountFrame=null;
+ const needsMount=()=>phase>0&&(!tracked?.isConnected||layer.parentNode!==tracked);
+ const observer=new MutationObserver(()=>{
+   if(needsMount()&&mountFrame===null&&!document.hidden){
+     mountFrame=requestAnimationFrame(()=>{
+       mountFrame=null;
+       if(needsMount()&&!document.hidden)mount();
+     });
+   }
+ });
  function mount(){
+   if(mountFrame!==null){cancelAnimationFrame(mountFrame);mountFrame=null}
    observer.disconnect();
    tracked=document.querySelector('.Root__main-view')||document.querySelector('.main-view-container');
    if(!phase){layer.remove();return}
    if(blend?.overlay&&blend.overlay.parentNode!==tracked)showPlate(true);
-   if(!tracked){opening?.stop();syncScenery();observer.observe(document.body,{childList:true,subtree:true});return}
+   if(!tracked){opening?.stop();syncScenery();adaptiveSync();observer.observe(document.body,{childList:true,subtree:true});return}
    if(layer.parentNode!==tracked)tracked.append(layer);
    if(signal.parentNode&&signal.parentNode!==tracked)tracked.append(signal);
    for(let n=tracked;n;n=n.parentElement)observer.observe(n,{childList:true});
-   if(phase===1){introSync();startIfVisible();syncScenery()}
+   if(phase===1){introSync();startIfVisible();syncScenery();adaptiveSync()}
  }
  function startIfVisible(){
    if(!arrival&&phase===1&&!opening&&!panel.open&&!document.hidden&&tracked?.isConnected&&(wasShown()||reduce.matches))markArrival();
@@ -203,7 +285,7 @@
      if(id!==renderKey){
        if(phase===1){
          doc.style.setProperty('--m39-grain','url("'+grain+'")');doc.style.setProperty('--m39-wave','url("'+wave+'")');
-         style.textContent=css;
+         style.textContent=css+metroAdaptiveCSS;
        }else{
          // An inset shadow sits over the wallpaper but behind the text, covers and clock.
          style.textContent='html :is(.Root__main-view,.main-view-container:not(.Root__main-view *))'+
@@ -216,8 +298,8 @@
    renderKey=id;
    if(phase!==1||!cfg.clock)clearClock();
    if(old===1&&phase!==1)for(const n of ['art','anchor','grain','wave'])doc.style.removeProperty('--m39-'+n);
-   if(phase!==old||(phase&&!layer.isConnected))mount();
-   introSync();startIfVisible();syncScenery();planVisit();radioPlan();tick();syncPanel();
+   if(phase!==old||needsMount())mount();
+   introSync();startIfVisible();syncScenery();planVisit();radioPlan();tick();adaptiveSync();if(panel.open)syncPanel();
    const activeFilm=filmSeason();
    if(!demo&&activeFilm&&!filmWasActive&&transition()&&!visitorStage())noise();
    filmWasActive=activeFilm;

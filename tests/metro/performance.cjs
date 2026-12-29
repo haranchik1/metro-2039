@@ -1,0 +1,20 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'../../src/metro/scenes.js'),'utf8');
+const transport=src.slice(src.indexOf(' let heardMusic'),src.indexOf(' const carriageArt'));
+test('stable transport sync does not restart ramp; rebuilt scenery inherits rate',()=>{
+ const setup=`let phase=1,cfg={live:true,motionAudio:true},reduce={matches:false},tracked={isConnected:true},document={hidden:false},opening=null,panel={open:false},demo=null,where=3,adaptiveLow=false,playing=true,player={isPlaying:()=>playing},calls=0,queue=new Map(),id=0,clearTimeout=i=>queue.delete(i),setTimeout=f=>{queue.set(++id,f);return id},loop={animationName:'m39-x',effect:{getTiming:()=>({iterations:Infinity})},playState:'running',rate:1,updatePlaybackRate(x){this.rate=x}},scenery={firstElementChild:{},getAnimations(){calls++;return [loop]},toggleAttribute(){}},layer={firstElementChild:{},getAnimations(){calls++;return []}};`;
+ const scenario=`function flush(){while(queue.size){let [k,f]=queue.entries().next().value;queue.delete(k);f()}};
+ syncTransport(); playing=false; syncTransport(); let pre=calls;
+ for(let i=0;i<5;i++)syncTransport(); assert.equal(calls,pre);
+ flush(); assert.equal(loop.rate,.29); syncTransport(); assert.equal(calls,pre);
+ loop.rate=1; scenery.firstElementChild={}; syncTransport(); assert.equal(loop.rate,.29);
+ loop.rate=1; adaptiveLow=true; syncTransport(); assert.equal(loop.rate,.29);
+ loop.rate=1; adaptiveLow=false; syncTransport(); assert.equal(loop.rate,.29);
+ playing=true; syncTransport(); flush(); assert.equal(loop.rate,1);
+ playing=false; syncTransport(); document.hidden=true; syncTransport(); assert.equal(queue.size,0);
+ document.hidden=false; syncTransport(); flush(); assert.equal(loop.rate,.29);`;
+ new Function('assert',setup+transport+scenario)(assert);
+});

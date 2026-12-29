@@ -1,6 +1,6 @@
  
   // Adjust only looping scenery. Live events, intro, clock and player retain real time.
- let heardMusic=false,speed=1,rateTimer=0,lastRate=1;
+ let heardMusic=false,speed=1,rateTimer=0,lastRate=1,lastMotion=null;
  function syncTransport(){
    const eligible=phase===1&&cfg.live&&cfg.motionAudio&&!reduce.matches;
    const active=eligible&&tracked?.isConnected&&!document.hidden&&!opening&&!panel.open;
@@ -14,11 +14,15 @@
    const quiet=eligible&&heardMusic&&!running;
    scenery.toggleAttribute('data-quiet',quiet);
    if(!active){
-     clearTimeout(rateTimer);rateTimer=0;
+     clearTimeout(rateTimer);rateTimer=0;lastMotion=null;
      if(eligible)return;
    }
    const goal=quiet ? .29 : 1;
-   if(goal===lastRate&&!rateTimer&&speed===1)return;
+   // Repeated syncs must not restart a ramp or rescan stable animations.
+   const motion=[tracked,scenery.firstElementChild,layer.firstElementChild,where,cfg.carriage,cfg.station,cfg.weather,cfg.live,cfg.daylight,adaptiveLow];
+   if(goal===lastRate&&lastMotion?.every((value,i)=>value===motion[i]))return;
+   lastMotion=motion;
+   if(goal===1&&speed===1&&!rateTimer){lastRate=goal;return}
    clearTimeout(rateTimer);rateTimer=0;
    lastRate=goal;
    const loops=[];
@@ -45,6 +49,13 @@
    if(!active||!loops.length)step=15;
    applyRate();
  }
+ // Adaptive mode only removes redundant decorative layers; the primary
+ // snow, lamp, reflection and finite scene events retain their timelines.
+ const metroAdaptiveCSS=`
+ .m39-scenery[data-adaptive-low] :is(.m39-ribbon.alt,.m39-drop.twin,.m39-clouds,.m39-fall.m39-middle,.m39-fall.m39-near),
+ .m39-scenery[data-adaptive-low] .m39-fog::after,
+ .m39-scenery[data-adaptive-low] .m39-breath::after{display:none}
+ `;
  const carriageArt='<div class="m39-plane"><div class="m39-coach">'+
    '<div class="m39-glass m39-port"><div class="m39-ribbon"></div><div class="m39-drop"></div></div>'+
    '<div class="m39-glass m39-starboard"><div class="m39-backlight"></div><div class="m39-passenger"></div>'+
@@ -226,14 +237,15 @@
  function syncScenery(){
    if(phase!==1||!tracked?.isConnected){
      cancelAction();due.clear();clearTimeout(lightTimer);lightTimer=null;
-     line.remove();scenery.remove();where=-1;requested=null;dayPreview=null;
-     syncTransport();syncBass();return;
+     line.remove();scenery.removeAttribute('data-adaptive-low');scenery.remove();where=-1;requested=null;dayPreview=null;
+     syncTransport();syncBass();adaptiveSync();return;
    }
    if(where!==displayed)buildScenery();
    if(scenery.parentNode!==tracked)tracked.append(scenery);
    route();
    const animate=cfg.live&&!reduce.matches;
    scenery.toggleAttribute('data-motion',animate);
+   scenery.toggleAttribute('data-adaptive-low',adaptiveLow);
    scenery.toggleAttribute('data-light',cfg.daylight);
    scenery.toggleAttribute('data-cabin',where===0&&cfg.carriage&&animate);
    scenery.toggleAttribute('data-platform',where===1&&cfg.station&&animate);
@@ -248,7 +260,7 @@
      const k=requested;requested=null;
      action(k,true);
    }
-   planAction();syncTransport();syncBass();
+   planAction();syncTransport();syncBass();adaptiveSync();
  }
  function previewEffect(kind,h){
    if(!demo||phase!==1)return;
