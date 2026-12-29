@@ -4,14 +4,14 @@
 
 ## Установка одной командой
 
-> Команда ниже загружает файлы из `main`. Она работает для версии, опубликованной в `main`. Для проверки другой ветки скачай её ZIP и запусти `.\install.ps1` из распакованной папки без `-Online`.
+> Тестовый кандидат **0.9.13**, не стабильная ветка main. Команда загружает проверенные файлы из неизменяемого коммита b28957a и запускает локальный установщик без -Online.
 
 **Одна команда устанавливает обе темы.** Файл `metro-2039.js` содержит зимний лес, шапку, кота, снег, гирлянды, все стадии перехода, заставку со звуком и четыре локации Metro. Отдельно ставить WinterNight не нужно.
 
 Понадобятся установленный Spotify Desktop и работающий [Spicetify](https://spicetify.app/docs/getting-started/). Открой обычный PowerShell и выполни команду целиком. Spotify может перезапуститься.
 
 ```powershell
-& { $p=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()+".ps1"); try { Invoke-WebRequest https://raw.githubusercontent.com/haranchik1/metro-2039/main/install.ps1 -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p).Hash -ne '8D92FBE74F70CA837188A43140DDA8805C18F8DD615A2B2F67246903A2E1F3D0') { throw 'Checksum mismatch' }; & $p -Online } finally { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
+& { $d=Join-Path $env:TEMP ("metro-"+[guid]::NewGuid()); New-Item -ItemType Directory -Path $d -ErrorAction Stop | Out-Null; try { $base='https://raw.githubusercontent.com/haranchik1/metro-2039/b28957a9cc913fd4145ac0085e6d4df75069fcc0'; $p=Join-Path $d 'install.ps1'; Invoke-WebRequest "$base/install.ps1" -UseBasicParsing -OutFile $p -ErrorAction Stop; if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ne '8D92FBE74F70CA837188A43140DDA8805C18F8DD615A2B2F67246903A2E1F3D0') { throw 'Checksum mismatch' }; Invoke-WebRequest "$base/metro-2039.js" -UseBasicParsing -OutFile (Join-Path $d 'metro-2039.js') -ErrorAction Stop; & $p } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue } }
 ```
 
 Команда проверяет контрольную сумму скрипта перед запуском. Установщик сверяет SHA-256 расширения, сохраняет копию предыдущего файла при обновлении и применяет Spicetify. Текущую тему Spicetify установщик не меняет. Изображения и звук уже в плагине.
